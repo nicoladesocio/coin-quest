@@ -33,7 +33,7 @@ import {
   VolumeX,
   Wallet,
 } from 'lucide-react';
-import { api, apiPath } from './api';
+import { api } from './api';
 import InstallButton from './InstallButton';
 import FeatureRequestScreen from './FeatureRequestScreen';
 import RequestButton from './RequestButton';
@@ -479,9 +479,8 @@ export default function App() {
 
   useEffect(() => {
     if (!state?.user) return;
-    const events = new EventSource(apiPath('/api/events'));
-    events.onmessage = () => { void loadState().catch(() => undefined); };
-    return () => events.close();
+    const interval = window.setInterval(() => { void loadState().catch(() => undefined); }, 3000);
+    return () => window.clearInterval(interval);
   }, [state?.user?.id, loadState]);
 
   useEffect(() => {

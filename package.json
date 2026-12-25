@@ -7,12 +7,17 @@
     "dev": "node server/index.js",
     "build": "tsc --noEmit && vite build",
     "start": "NODE_ENV=production node server/index.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:worker": "node --check worker/index.js && node --check worker/db.js && node --check worker/auth.js",
+    "build:cloudflare": "VITE_BASE_PATH=/ npm run build",
+    "migrate:cloudflare": "wrangler d1 migrations apply catelli-day --remote",
+    "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "scrypt-js": "^3.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -20,6 +25,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "^5.7.2",
-    "vite": "^6.0.5"
+    "vite": "^6.0.5",
+    "wrangler": "^4.177.0"
   }
 }
