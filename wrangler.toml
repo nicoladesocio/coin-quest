@@ -1,4 +1,4 @@
-name = "catelli-day"
+name = "coin-quest"
 main = "worker/index.js"
 compatibility_date = "2025-01-01"
 
@@ -10,5 +10,5 @@ run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
-database_name = "catelli-day"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_name = "coin-quest"
+database_id = "39153429-55ea-4652-be72-5e1e8075ad39"

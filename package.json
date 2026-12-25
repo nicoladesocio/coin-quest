@@ -11,8 +11,8 @@
     "check:worker": "node --check worker/index.js && node --check worker/db.js && node --check worker/auth.js",
     "build:cloudflare": "VITE_BASE_PATH=/ VITE_REALTIME=polling npm run build",
     "dev:cloudflare": "npm run build:cloudflare && wrangler dev --local",
-    "migrate:cloudflare:local": "wrangler d1 migrations apply catelli-day --local",
-    "migrate:cloudflare": "wrangler d1 migrations apply catelli-day --remote",
+    "migrate:cloudflare:local": "wrangler d1 migrations apply coin-quest --local",
+    "migrate:cloudflare": "wrangler d1 migrations apply coin-quest --remote",
     "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy"
   },
   "dependencies": {
