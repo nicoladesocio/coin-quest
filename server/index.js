@@ -12,6 +12,7 @@ const distDirectory = path.resolve(rootDirectory, '../dist');
 const publicDirectory = path.resolve(rootDirectory, '../public');
 const themes = ['metal-slug', 'puzzle-bobble', 'tetris', 'space-invaders', 'pac-man'];
 const coinValue = 10;
+const maxBatchCoins = 100;
 const eventClients = new Set();
 
 class ApiError extends Error {
@@ -69,6 +70,14 @@ function makeRoomCode() {
 function roomIdFrom(pathname, action) {
   const match = pathname.match(new RegExp(`^/api/rooms/(\\d+)/${action}$`));
   return match ? Number(match[1]) : null;
+}
+
+function readCoinCount(body) {
+  const count = body.count === undefined ? 1 : body.count;
+  if (!Number.isInteger(count) || count < 1 || count > maxBatchCoins) {
+    throw new ApiError(400, 'Numero di coin non valido');
+  }
+  return count;
 }
 
 function membership(roomId, userId) {
@@ -225,12 +234,18 @@ async function handleApi(req, res, pathname) {
   if (req.method === 'POST' && coinRoomId) {
     const user = requireUser(req, res);
     if (!user) return;
+    const body = await readBody(req);
+    const count = readCoinCount(body);
+    const amount = coinValue * count;
     if (!membership(coinRoomId, user.id)) throw new ApiError(403, 'Devi prima unirti a questa stanza');
     inTransaction(() => {
       db.prepare('UPDATE room_members SET balance = balance + ? WHERE room_id = ? AND user_id = ?')
-        .run(coinValue, coinRoomId, user.id);
-      db.prepare('INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, NULL, ?, ?, ?)')
-        .run(coinRoomId, user.id, coinValue, 'coin', new Date().toISOString());
+        .run(amount, coinRoomId, user.id);
+      const insert = db.prepare('INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, NULL, ?, ?, ?)');
+      const createdAt = new Date().toISOString();
+      for (let index = 0; index < count; index += 1) {
+        insert.run(coinRoomId, user.id, coinValue, 'coin', createdAt);
+      }
     });
     broadcast();
     return sendJson(res, 200, { state: getState(user.id) });
@@ -242,6 +257,8 @@ async function handleApi(req, res, pathname) {
     if (!user) return;
     const body = await readBody(req);
     const receiverId = Number(body.receiverId);
+    const count = readCoinCount(body);
+    const amount = coinValue * count;
     if (!Number.isInteger(receiverId) || receiverId === user.id) {
       throw new ApiError(400, 'Seleziona un altro giocatore');
     }
@@ -253,12 +270,15 @@ async function handleApi(req, res, pathname) {
       const debit = db.prepare(`
         UPDATE room_members SET balance = balance - ?
         WHERE room_id = ? AND user_id = ? AND balance >= ?
-      `).run(coinValue, payRoomId, user.id, coinValue);
+      `).run(amount, payRoomId, user.id, amount);
       if (debit.changes !== 1) throw new ApiError(400, 'Saldo insufficiente: aggiungi prima un coin');
       db.prepare('UPDATE room_members SET balance = balance + ? WHERE room_id = ? AND user_id = ?')
-        .run(coinValue, payRoomId, receiverId);
-      db.prepare('INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(payRoomId, user.id, receiverId, coinValue, 'transfer', new Date().toISOString());
+        .run(amount, payRoomId, receiverId);
+      const insert = db.prepare('INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)');
+      const createdAt = new Date().toISOString();
+      for (let index = 0; index < count; index += 1) {
+        insert.run(payRoomId, user.id, receiverId, coinValue, 'transfer', createdAt);
+      }
     });
     broadcast();
     return sendJson(res, 200, { state: getState(user.id) });

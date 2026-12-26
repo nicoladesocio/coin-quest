@@ -3,6 +3,7 @@ import { createSession, destroySession, getSessionUser, hashPassword, verifyPass
 
 const themes = ['metal-slug', 'puzzle-bobble', 'tetris', 'space-invaders', 'pac-man'];
 const coinValue = 10;
+const maxBatchCoins = 100;
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -56,6 +57,14 @@ async function makeRoomCode(env) {
 function roomIdFrom(pathname, action) {
   const match = pathname.match(new RegExp(`^/api/rooms/(\\d+)/${action}$`));
   return match ? Number(match[1]) : null;
+}
+
+function readCoinCount(body) {
+  const count = body.count === undefined ? 1 : body.count;
+  if (!Number.isInteger(count) || count < 1 || count > maxBatchCoins) {
+    throw new ApiError(400, 'Numero di coin non valido');
+  }
+  return count;
 }
 
 async function membership(env, roomId, userId) {
@@ -258,11 +267,18 @@ async function handleApi(env, request, pathname) {
   const coinRoomId = roomIdFrom(pathname, 'coins');
   if (method === 'POST' && coinRoomId) {
     const user = await requireUser(env, request);
+    const body = await readBody(request);
+    const count = readCoinCount(body);
+    const amount = coinValue * count;
     if (!await membership(env, coinRoomId, user.id)) throw new ApiError(403, 'Devi prima unirti a questa stanza');
-    await batch(env, [
-      statement(env, 'UPDATE room_members SET balance = balance + ? WHERE room_id = ? AND user_id = ?', [coinValue, coinRoomId, user.id]),
-      statement(env, 'INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, NULL, ?, ?, ?)', [coinRoomId, user.id, coinValue, 'coin', new Date().toISOString()]),
-    ]);
+    const statements = [
+      statement(env, 'UPDATE room_members SET balance = balance + ? WHERE room_id = ? AND user_id = ?', [amount, coinRoomId, user.id]),
+    ];
+    const createdAt = new Date().toISOString();
+    for (let index = 0; index < count; index += 1) {
+      statements.push(statement(env, 'INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, NULL, ?, ?, ?)', [coinRoomId, user.id, coinValue, 'coin', createdAt]));
+    }
+    await batch(env, statements);
     return json({ state: await getState(env, user.id) });
   }
 
@@ -271,14 +287,20 @@ async function handleApi(env, request, pathname) {
     const user = await requireUser(env, request);
     const body = await readBody(request);
     const receiverId = Number(body.receiverId);
+    const count = readCoinCount(body);
+    const amount = coinValue * count;
     if (!Number.isInteger(receiverId) || receiverId === user.id) throw new ApiError(400, 'Seleziona un altro giocatore');
     if (!await membership(env, payRoomId, user.id)) throw new ApiError(403, 'Devi prima unirti a questa stanza');
     if (!await membership(env, payRoomId, receiverId)) throw new ApiError(400, 'Il destinatario non è in questa stanza');
-    await balanceBatch(env, [
-      statement(env, 'UPDATE room_members SET balance = balance - ? WHERE room_id = ? AND user_id = ?', [coinValue, payRoomId, user.id]),
-      statement(env, 'UPDATE room_members SET balance = balance + ? WHERE room_id = ? AND user_id = ?', [coinValue, payRoomId, receiverId]),
-      statement(env, 'INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)', [payRoomId, user.id, receiverId, coinValue, 'transfer', new Date().toISOString()]),
-    ], 'Saldo insufficiente: aggiungi prima un coin');
+    const statements = [
+      statement(env, 'UPDATE room_members SET balance = balance - ? WHERE room_id = ? AND user_id = ?', [amount, payRoomId, user.id]),
+      statement(env, 'UPDATE room_members SET balance = balance + ? WHERE room_id = ? AND user_id = ?', [amount, payRoomId, receiverId]),
+    ];
+    const createdAt = new Date().toISOString();
+    for (let index = 0; index < count; index += 1) {
+      statements.push(statement(env, 'INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)', [payRoomId, user.id, receiverId, coinValue, 'transfer', createdAt]));
+    }
+    await balanceBatch(env, statements, 'Saldo insufficiente: aggiungi prima un coin');
     return json({ state: await getState(env, user.id) });
   }
 

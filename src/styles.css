@@ -1490,16 +1490,6 @@ h3 {
   text-align: left;
 }
 
-.payment-player:hover,
-.payment-player.selected {
-  border-color: var(--secondary);
-  background: var(--panel-3);
-}
-
-.payment-player.selected {
-  box-shadow: 3px 3px 0 var(--secondary);
-}
-
 .payment-player-info b,
 .payment-player-info small {
   display: block;
@@ -1519,70 +1509,18 @@ h3 {
   font-size: 16px;
 }
 
-.select-indicator {
-  display: grid;
-  place-items: center;
-  width: 27px;
-  height: 27px;
-  color: var(--deep);
-  background: var(--primary);
-  border: 2px solid var(--deep);
-}
-
-.payment-player:not(.selected) .select-indicator {
-  color: var(--muted);
-  background: var(--deep);
-  border-color: var(--border);
-}
-
-.payment-action {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px dashed var(--border);
-}
-
-.payment-action small,
-.payment-action b {
-  display: block;
-}
-
-.payment-action small {
-  margin-bottom: 6px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.payment-action b {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 180px;
-  overflow: hidden;
-  font-size: 19px;
-  font-weight: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pay-button {
+.payment-send-button {
   flex: 0 0 auto;
-  min-width: 105px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
   color: var(--deep);
   background: var(--secondary);
-}
-
-.pay-button > span {
-  display: grid;
-  gap: 4px;
-}
-
-.pay-button small {
-  font-family: 'VT323', monospace;
-  font-size: 16px;
+  font-size: 20px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .insufficient-note {
@@ -1966,9 +1904,6 @@ td.negative { color: var(--secondary); }
   .big-balance { font-size: 29px; }
   .balance-stats { gap: 4px; }
   .balance-stats b { font-size: 18px; }
-  .payment-action { align-items: stretch; flex-direction: column; }
-  .payment-action b { max-width: 100%; }
-  .pay-button { width: 100%; }
   .activity-row { grid-template-columns: auto minmax(0, 1fr); }
   .activity-row strong { grid-column: 2; }
   .award-card { grid-template-columns: auto minmax(0, 1fr); }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
   ArrowLeftRight,
@@ -6,6 +6,7 @@ import {
   Check,
   ChevronLeft,
   CircleAlert,
+  Clock,
   Coins,
   Copy,
   Crown,
@@ -20,6 +21,7 @@ import {
   Medal,
   Plus,
   Scale,
+  Send,
   ShieldCheck,
   Snowflake,
   Sparkles,
@@ -39,11 +41,34 @@ import FeatureRequestScreen from './FeatureRequestScreen';
 import RequestButton from './RequestButton';
 import { playCoinSound, playTransferSound } from './sound';
 import { themeName } from './themes';
-import type { GameState, Membership, Room, User } from './types';
+import type { GameState, Membership, Player, Room, User } from './types';
 
 type View = 'lobby' | 'game' | 'stats';
 type AuthMode = 'login' | 'register';
-type Toast = { message: string; error?: boolean } | null;
+type Toast = { message: string; error?: boolean; pending?: boolean } | null;
+type Batch = {
+  key: string;
+  kind: 'coin' | 'pay';
+  roomId: number;
+  senderId: number;
+  receiverId?: number;
+  username?: string;
+  count: number;
+  timer: number | null;
+};
+type BalanceAdjustment = {
+  roomId: number;
+  userId: number;
+  amount: number;
+};
+
+const batchWindowMs = 1300;
+const maxBatchCoins = 100;
+
+function batchMessage(batch: Batch) {
+  if (batch.kind === 'pay') return `Inviato ${batch.count} coin a ${batch.username}`;
+  return `${batch.count === 1 ? 'Aggiunto' : 'Aggiunti'} ${batch.count} coin al tuo saldo`;
+}
 
 function money(cents: number) {
   return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(cents / 100);
@@ -363,37 +388,24 @@ function LedgerPanel({ membership, currentUser, onEqualize, pending }: {
   </section>;
 }
 
-function GameScreen({ state, membership, onBack, onCoin, onPay, onBankDeposit, onBankWithdraw, onEqualize, pending, muted, onToggleMute, onCopy }: {
+function GameScreen({ state, membership, onBack, onCoin, onPay, onBankDeposit, onBankWithdraw, onEqualize, pending, availableBalance, muted, onToggleMute, onCopy }: {
   state: GameState;
   membership: Membership;
   onBack: () => void;
   onCoin: () => void;
-  onPay: (receiverId: number) => Promise<void>;
+  onPay: (receiverId: number) => void;
   onBankDeposit: () => void;
   onBankWithdraw: () => void;
   onEqualize: (receiverId: number) => void;
   pending: boolean;
+  availableBalance: number;
   muted: boolean;
   onToggleMute: () => void;
   onCopy: (code: string) => void;
 }) {
-  const [selectedReceiver, setSelectedReceiver] = useState<number | null>(null);
   const player = membership.players.find((item) => item.id === state.user.id);
-  const selectedPlayer = membership.players.find((item) => item.id === selectedReceiver);
   const otherPlayers = membership.players.filter((item) => item.id !== state.user.id);
-
-  useEffect(() => {
-    if (selectedReceiver && !otherPlayers.some((item) => item.id === selectedReceiver)) setSelectedReceiver(null);
-  }, [membership.room.id, selectedReceiver]);
-
-  async function pay() {
-    if (!selectedReceiver) return;
-    try {
-      await onPay(selectedReceiver);
-    } catch {
-      return;
-    }
-  }
+  const insufficientFunds = availableBalance < 10;
 
   return (
     <main className="page-container game-screen">
@@ -411,10 +423,13 @@ function GameScreen({ state, membership, onBack, onCoin, onPay, onBankDeposit, o
         </section>
         <section className="pixel-panel payment-panel">
           <div className="panel-topline"><span><Users size={16} /> PAGA UN GIOCATORE</span><span className="step-badge">STEP 02</span></div>
-          <h2>Scegli il tuo bersaglio</h2><p className="panel-description">Seleziona un player e invia 1 coin con il pulsante +.</p>
-          <div className="payment-player-list">{otherPlayers.length === 0 ? <div className="empty-state compact-empty"><Users size={25} /><h3>Il party è tutto tuo</h3><p>Invita un amico con il codice stanza.</p></div> : otherPlayers.map((item) => <button key={item.id} className={`payment-player ${selectedReceiver === item.id ? 'selected' : ''}`} onClick={() => setSelectedReceiver(item.id)}><span className="avatar">{initials(item.username)}</span><span className="payment-player-info"><b>{item.username}</b><small>{money(item.balance)} disponibili</small></span><span className="select-indicator">{selectedReceiver === item.id ? <Check size={15} /> : <Plus size={15} />}</span></button>)}</div>
-          <div className="payment-action"><div>{selectedPlayer ? <><small>Destinazione selezionata</small><b><span className="avatar avatar-tiny">{initials(selectedPlayer.username)}</span>{selectedPlayer.username}</b></> : <><small>Nessun destinatario</small><b>Seleziona un player qui sopra</b></>}</div><button className="pixel-button pay-button" disabled={!selectedPlayer || pending || (player?.balance || 0) < 10} onClick={pay} title={(player?.balance || 0) < 10 ? 'Saldo insufficiente' : 'Invia 1 coin'}><Plus size={23} /><span>INVIA<small>0,10 €</small></span></button></div>
-          {(player?.balance || 0) < 10 && selectedPlayer && <p className="insufficient-note"><CircleAlert size={14} />Aggiungi un coin prima di pagare.</p>}
+          <h2>Invia un coin</h2><p className="panel-description">Premi INVIA <Send size={14} /> accanto al player per inviare 1 coin (0,10 €).</p>
+          <div className="payment-player-list">{otherPlayers.length === 0 ? <div className="empty-state compact-empty"><Users size={25} /><h3>Il party è tutto tuo</h3><p>Invita un amico con il codice stanza.</p></div> : otherPlayers.map((item) => <div key={item.id} className="payment-player">
+            <span className="avatar">{initials(item.username)}</span>
+            <span className="payment-player-info"><b>{item.username}</b><small>{money(item.balance)} disponibili</small></span>
+            <button className="pixel-button payment-send-button" disabled={pending || insufficientFunds} onClick={() => onPay(item.id)} aria-label={insufficientFunds ? 'Saldo insufficiente o coin in arrivo' : `Invia 1 coin a ${item.username}`} title={insufficientFunds ? 'Saldo insufficiente o coin in arrivo' : `Invia 1 coin a ${item.username}`}><Send size={16} /></button>
+          </div>)}</div>
+          {insufficientFunds && otherPlayers.length > 0 && <p className="insufficient-note"><CircleAlert size={14} />Saldo insufficiente o coin in arrivo.</p>}
         </section>
       </div>
       <section className="pixel-panel bank-panel">
@@ -460,15 +475,56 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<View>('lobby');
   const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pendingActions, setPendingActions] = useState(0);
+  const pending = pendingActions > 0;
   const [toast, setToast] = useState<Toast>(null);
   const [muted, setMuted] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
+  const [balanceAdjustments, setBalanceAdjustments] = useState<BalanceAdjustment[]>([]);
+  const [reservedPayCoins, setReservedPayCoins] = useState<Record<number, number>>({});
+  const batchesRef = useRef(new Map<string, Batch>());
+  const flushChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const loadState = useCallback(async () => {
     const result = await api<{ state: GameState }>('/api/state');
     setState(result.state);
   }, []);
+
+  const optimisticState = useMemo(() => {
+    if (!state) return null;
+    if (balanceAdjustments.length === 0) return state;
+    const adjustmentFor = (roomId: number, userId: number) => balanceAdjustments.find(
+      (item) => item.roomId === roomId && item.userId === userId,
+    )?.amount || 0;
+    const adjustPlayer = (player: Player, roomId?: number): Player => {
+      const amount = roomId === undefined
+        ? balanceAdjustments
+          .filter((item) => item.userId === player.id)
+          .reduce((total, item) => total + item.amount, 0)
+        : adjustmentFor(roomId, player.id);
+      return amount ? { ...player, balance: player.balance + amount } : player;
+    };
+    return {
+      ...state,
+      users: state.users.map((player) => adjustPlayer(player)),
+      rooms: state.rooms.map((room) => ({
+        ...room,
+        myBalance: room.myBalance === undefined
+          ? room.myBalance
+          : room.myBalance + adjustmentFor(room.id, state.user.id),
+      })),
+      memberships: state.memberships.map((membership) => ({
+        ...membership,
+        room: {
+          ...membership.room,
+          myBalance: membership.room.myBalance === undefined
+            ? membership.room.myBalance
+            : membership.room.myBalance + adjustmentFor(membership.room.id, state.user.id),
+        },
+        players: membership.players.map((player) => adjustPlayer(player, membership.room.id)),
+      })),
+    };
+  }, [state, balanceAdjustments]);
 
   useEffect(() => {
     api<{ user: User }>('/api/me')
@@ -489,10 +545,17 @@ export default function App() {
   }, [state?.user?.id, loadState]);
 
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.pending) return;
     const timeout = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(timeout);
   }, [toast]);
+
+  useEffect(() => () => {
+    for (const batch of batchesRef.current.values()) {
+      if (batch.timer !== null) window.clearTimeout(batch.timer);
+    }
+    batchesRef.current.clear();
+  }, []);
 
   useEffect(() => {
     if (state && view === 'game' && state.memberships.length === 0) setView('lobby');
@@ -505,7 +568,7 @@ export default function App() {
   }
 
   async function runAction<T extends { state: GameState }>(action: () => Promise<T>, message: string, sound?: 'coin' | 'transfer'): Promise<T> {
-    setPending(true);
+    setPendingActions((count) => count + 1);
     try {
       if (sound) playSound(sound, muted);
       const result = await action();
@@ -516,7 +579,95 @@ export default function App() {
       setToast({ message: caught instanceof Error ? caught.message : 'Errore di connessione', error: true });
       throw caught;
     } finally {
-      setPending(false);
+      setPendingActions((count) => Math.max(0, count - 1));
+    }
+  }
+
+  function changeBalance(roomId: number, userId: number, delta: number) {
+    setBalanceAdjustments((current) => {
+      const existing = current.find((item) => item.roomId === roomId && item.userId === userId);
+      if (!existing) return delta === 0 ? current : [...current, { roomId, userId, amount: delta }];
+      return current
+        .map((item) => item.roomId === roomId && item.userId === userId
+          ? { ...item, amount: item.amount + delta }
+          : item)
+        .filter((item) => item.amount !== 0);
+    });
+  }
+
+  function changeReserved(roomId: number, delta: number) {
+    setReservedPayCoins((current) => ({
+      ...current,
+      [roomId]: Math.max(0, (current[roomId] || 0) + delta),
+    }));
+  }
+
+  async function writeBatch(batch: Batch) {
+    const path = batch.kind === 'pay'
+      ? `/api/rooms/${batch.roomId}/pay`
+      : `/api/rooms/${batch.roomId}/coins`;
+    const body = batch.kind === 'pay'
+      ? { receiverId: batch.receiverId, count: batch.count }
+      : { count: batch.count };
+    try {
+      await runAction(
+        () => api<{ state: GameState }>(path, { method: 'POST', body: JSON.stringify(body) }),
+        batchMessage(batch),
+      );
+    } catch {
+      await loadState().catch(() => undefined);
+    } finally {
+      if (batch.kind === 'coin') {
+        changeBalance(batch.roomId, batch.senderId, -batch.count * 10);
+      } else {
+        changeBalance(batch.roomId, batch.senderId, batch.count * 10);
+        if (batch.receiverId !== undefined) {
+          changeBalance(batch.roomId, batch.receiverId, -batch.count * 10);
+        }
+        changeReserved(batch.roomId, -batch.count);
+      }
+    }
+  }
+
+  function flushBatch(key: string) {
+    const batch = batchesRef.current.get(key);
+    if (!batch) return;
+    batchesRef.current.delete(key);
+    if (batch.timer !== null) window.clearTimeout(batch.timer);
+    flushChainRef.current = flushChainRef.current
+      .then(() => writeBatch(batch))
+      .catch(() => undefined);
+  }
+
+  function queueBatch(kind: 'coin' | 'pay', roomId: number, receiver?: { id: number; username: string }) {
+    if (!state || (kind === 'pay' && !receiver)) return;
+    const key = kind === 'pay' ? `pay:${roomId}:${receiver?.id}` : `coin:${roomId}`;
+    const batch: Batch = batchesRef.current.get(key) || {
+      key,
+      kind,
+      roomId,
+      senderId: state.user.id,
+      receiverId: receiver?.id,
+      username: receiver?.username,
+      count: 0,
+      timer: null,
+    };
+    batch.count += 1;
+    batchesRef.current.set(key, batch);
+    if (kind === 'coin') {
+      changeBalance(roomId, state.user.id, 10);
+    } else if (receiver) {
+      changeBalance(roomId, state.user.id, -10);
+      changeBalance(roomId, receiver.id, 10);
+      changeReserved(roomId, 1);
+    }
+    setToast({ message: batchMessage(batch), pending: true });
+    playSound(kind === 'pay' ? 'transfer' : 'coin', muted);
+    if (batch.count >= maxBatchCoins) {
+      flushBatch(key);
+    } else {
+      if (batch.timer !== null) window.clearTimeout(batch.timer);
+      batch.timer = window.setTimeout(() => { flushBatch(key); }, batchWindowMs);
     }
   }
 
@@ -532,12 +683,13 @@ export default function App() {
     setView('game');
   }
 
-  async function addCoin(roomId: number) {
-    await runAction(() => api<{ state: GameState }>(`/api/rooms/${roomId}/coins`, { method: 'POST' }), '+1 coin · +0,10 €', 'coin').catch(() => undefined);
+  function addCoin(roomId: number) {
+    queueBatch('coin', roomId);
   }
 
-  async function pay(receiverId: number, roomId: number) {
-    await runAction(() => api<{ state: GameState }>(`/api/rooms/${roomId}/pay`, { method: 'POST', body: JSON.stringify({ receiverId }) }), 'Coin inviato al player!', 'transfer');
+  function pay(receiverId: number, roomId: number) {
+    const receiver = state?.users.find((player) => player.id === receiverId);
+    if (receiver) queueBatch('pay', roomId, receiver);
   }
 
   async function bankDeposit(roomId: number) {
@@ -553,6 +705,12 @@ export default function App() {
   }
 
   async function logout() {
+    for (const batch of batchesRef.current.values()) {
+      if (batch.timer !== null) window.clearTimeout(batch.timer);
+    }
+    batchesRef.current.clear();
+    setBalanceAdjustments([]);
+    setReservedPayCoins({});
     await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
     setState(null);
     setView('lobby');
@@ -572,17 +730,22 @@ export default function App() {
   if (requestOpen) return <FeatureRequestScreen theme={state?.user.theme || 'metal-slug'} initialName={state?.user.username || ''} onBack={() => setRequestOpen(false)} />;
   if (!state) return <AuthScreen onAuthenticated={authenticated} onRequest={() => setRequestOpen(true)} />;
 
-  const activeMembership = state.memberships.find((membership) => membership.room.id === activeRoomId) || state.memberships[0];
+  const displayState = optimisticState || state;
+  const activeMembership = displayState.memberships.find((membership) => membership.room.id === activeRoomId) || displayState.memberships[0];
+  const serverMembership = state.memberships.find((membership) => membership.room.id === activeMembership?.room.id);
+  const confirmedBalance = serverMembership?.players.find((player) => player.id === state.user.id)?.balance || 0;
+  const confirmedAvailableBalance = confirmedBalance
+    - (activeMembership ? reservedPayCoins[activeMembership.room.id] || 0 : 0) * 10;
 
   return (
-    <div className="app-shell" data-theme={state.user.theme}>
-      <AppHeader state={state} view={view} onNavigate={(nextView) => { if (nextView === 'game' && !activeMembership) setToast({ message: 'Crea o unisciti prima a una stanza', error: true }); else setView(nextView); }} onRequest={() => setRequestOpen(true)} onLogout={logout} muted={muted} onToggleMute={() => setMuted((value) => !value)} />
+    <div className="app-shell" data-theme={displayState.user.theme}>
+      <AppHeader state={displayState} view={view} onNavigate={(nextView) => { if (nextView === 'game' && !activeMembership) setToast({ message: 'Crea o unisciti prima a una stanza', error: true }); else setView(nextView); }} onRequest={() => setRequestOpen(true)} onLogout={logout} muted={muted} onToggleMute={() => setMuted((value) => !value)} />
       <div className="app-background" aria-hidden="true"><div className="background-grid" /><div className="background-glow" /></div>
-      {view === 'lobby' && <LobbyScreen state={state} onCreate={createRoom} onJoin={joinRoom} onEnter={(room) => { setActiveRoomId(room.id); setView('game'); }} pending={pending} />}
-      {view === 'game' && activeMembership && <GameScreen state={state} membership={activeMembership} onBack={() => setView('lobby')} onCoin={() => { if (activeRoomId !== activeMembership.room.id) setActiveRoomId(activeMembership.room.id); void addCoin(activeMembership.room.id); }} onPay={(receiverId) => pay(receiverId, activeMembership.room.id)} onBankDeposit={() => void bankDeposit(activeMembership.room.id)} onBankWithdraw={() => void bankWithdraw(activeMembership.room.id)} onEqualize={(receiverId) => void equalize(receiverId, activeMembership.room.id)} pending={pending} muted={muted} onToggleMute={() => setMuted((value) => !value)} onCopy={copyCode} />}
-      {view === 'stats' && <StatsScreen state={state} onBack={() => setView('lobby')} />}
+      {view === 'lobby' && <LobbyScreen state={displayState} onCreate={createRoom} onJoin={joinRoom} onEnter={(room) => { setActiveRoomId(room.id); setView('game'); }} pending={pending} />}
+      {view === 'game' && activeMembership && <GameScreen state={displayState} membership={activeMembership} onBack={() => setView('lobby')} onCoin={() => { if (activeRoomId !== activeMembership.room.id) setActiveRoomId(activeMembership.room.id); void addCoin(activeMembership.room.id); }} onPay={(receiverId) => pay(receiverId, activeMembership.room.id)} onBankDeposit={() => void bankDeposit(activeMembership.room.id)} onBankWithdraw={() => void bankWithdraw(activeMembership.room.id)} onEqualize={(receiverId) => void equalize(receiverId, activeMembership.room.id)} pending={pending} availableBalance={confirmedAvailableBalance} muted={muted} onToggleMute={() => setMuted((value) => !value)} onCopy={copyCode} />}
+      {view === 'stats' && <StatsScreen state={displayState} onBack={() => setView('lobby')} />}
       <footer className="app-request-footer"><RequestButton onClick={() => setRequestOpen(true)} /></footer>
-      {toast && <div className={`toast ${toast.error ? 'toast-error' : ''}`} role="status">{toast.error ? <CircleAlert size={18} /> : <Check size={18} />}<span>{toast.message}</span><button onClick={() => setToast(null)} aria-label="Chiudi">×</button></div>}
+      {toast && <div className={`toast ${toast.error ? 'toast-error' : ''}`} role="status">{toast.error ? <CircleAlert size={18} /> : toast.pending ? <Clock size={18} /> : <Check size={18} />}<span>{toast.message}</span><button onClick={() => setToast(null)} aria-label="Chiudi">×</button></div>}
     </div>
   );
 }
