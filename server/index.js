@@ -75,7 +75,7 @@ function roomIdFrom(pathname, action) {
 function readCoinCount(body) {
   const count = body.count === undefined ? 1 : body.count;
   if (!Number.isInteger(count) || count < 1 || count > maxBatchCoins) {
-    throw new ApiError(400, 'Numero di coin non valido');
+    throw new ApiError(400, 'Numero di Catelli Coin non valido');
   }
   return count;
 }
@@ -271,7 +271,7 @@ async function handleApi(req, res, pathname) {
         UPDATE room_members SET balance = balance - ?
         WHERE room_id = ? AND user_id = ? AND balance >= ?
       `).run(amount, payRoomId, user.id, amount);
-      if (debit.changes !== 1) throw new ApiError(400, 'Saldo insufficiente: aggiungi prima un coin');
+      if (debit.changes !== 1) throw new ApiError(400, 'Saldo insufficiente: aggiungi prima un Catelli Coin');
       db.prepare('UPDATE room_members SET balance = balance + ? WHERE room_id = ? AND user_id = ?')
         .run(amount, payRoomId, receiverId);
       const insert = db.prepare('INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)');

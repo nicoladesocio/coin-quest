@@ -66,8 +66,8 @@ const batchWindowMs = 1300;
 const maxBatchCoins = 100;
 
 function batchMessage(batch: Batch) {
-  if (batch.kind === 'pay') return `Inviato ${batch.count} coin a ${batch.username}`;
-  return `${batch.count === 1 ? 'Aggiunto' : 'Aggiunti'} ${batch.count} coin al tuo saldo`;
+  if (batch.kind === 'pay') return `Inviato ${batch.count} Catelli Coin a ${batch.username}`;
+  return `${batch.count === 1 ? 'Aggiunto' : 'Aggiunti'} ${batch.count} Catelli Coin al tuo saldo`;
 }
 
 function money(cents: number) {
@@ -146,12 +146,12 @@ function AuthScreen({ onAuthenticated, onRequest }: { onAuthenticated: (state: G
   return (
     <div className="auth-screen" data-theme="metal-slug">
       <div className="auth-stars" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
-      <header className="auth-header"><Logo /><div className="auth-header-actions"><span className="header-tag">INSERT COIN · 2026</span><RequestButton iconOnly onClick={onRequest} /></div></header>
+      <header className="auth-header"><Logo /><div className="auth-header-actions"><span className="header-tag">INSERT CATELLI COIN · 2026</span><RequestButton iconOnly onClick={onRequest} /></div></header>
       <main className="auth-layout">
         <section className="auth-hero">
           <div className="eyebrow"><Sparkles size={15} /> LA FESTA DIVENTA ARCADE</div>
           <h1>IL NATALE<br /><span>È UN GIOCO.</span></h1>
-          <p>Raccogli coin, paga i tuoi amici e scopri chi porta a casa il tesoro più grande.</p>
+          <p>Raccogli Catelli Coin, paga i tuoi amici e scopri chi porta a casa il tesoro più grande.</p>
           <div className="auth-feature-row">
             <div><Users size={19} /><span>Gioca con<br /><b>i tuoi amici</b></span></div>
             <div><ShieldCheck size={19} /><span>Account<br /><b>al sicuro</b></span></div>
@@ -163,7 +163,7 @@ function AuthScreen({ onAuthenticated, onRequest }: { onAuthenticated: (state: G
             <div className="stage-tree"><i /><i /><i /></div>
             <PixelCoin />
             <div className="stage-ground" />
-            <span className="stage-caption">1UP · 0,10 €</span>
+            <span className="stage-caption">1UP · CATELLI COIN</span>
           </div>
         </section>
         <section className="auth-card pixel-panel">
@@ -256,12 +256,12 @@ function LobbyScreen({ state, onCreate, onJoin, onEnter, pending }: {
     <main className="page-container lobby-screen">
       <section className="welcome-banner">
         <div><div className="eyebrow"><Snowflake size={15} /> MISSIONE NATALE · LIVELLO 01</div><h1>Ciao, <span>{state.user.username}!</span></h1><p>La tua prossima grande vittoria inizia da qui.</p></div>
-        <div className="welcome-coin"><PixelCoin /><span>1 COIN<br /><b>= 0,10 €</b></span></div>
+        <div className="welcome-coin"><PixelCoin /><span>1 CATELLI COIN</span></div>
       </section>
       <div className="summary-row">
         <SummaryChip icon={<Users size={20} />} label="PLAYER" value={state.summary.players} />
         <SummaryChip icon={<DoorOpen size={20} />} label="STANZE" value={state.summary.rooms} />
-        <SummaryChip icon={<Coins size={20} />} label="COINS RACCOLTI" value={money(state.summary.coins)} />
+        <SummaryChip icon={<Coins size={20} />} label="CATELLI COIN RACCOLTI" value={money(state.summary.coins)} />
         <SummaryChip icon={<Gift size={20} />} label="PAGAMENTI" value={money(state.summary.transfers)} />
       </div>
       <div className="lobby-grid">
@@ -297,11 +297,11 @@ function ActivityRow({ item }: { item: Membership['activity'][number] }) {
   let icon: ReactNode = <ArrowRight size={16} />;
   if (item.kind === 'coin') {
     description = <><b>{item.senderName}</b> ha raccolto</>;
-    total = `+ ${item.count} coin · ${money(item.amount)}`;
+    total = `+ ${item.count} Catelli Coin · ${money(item.amount)}`;
     icon = <Coins size={16} />;
   } else if (item.kind === 'transfer') {
     description = <><b>{item.senderName}</b> ha pagato <b>{item.receiverName}</b></>;
-    total = `→ ${item.count} coin · ${money(item.amount)}`;
+    total = `→ ${item.count} Catelli Coin · ${money(item.amount)}`;
   } else if (item.kind === 'settlement') {
     description = <><b>{item.senderName}</b> ha equalizzato con <b>{item.receiverName}</b></>;
     total = `↔ ${item.count} ${item.count === 1 ? 'equalizzazione' : 'equalizzazioni'} · ${money(item.amount)}`;
@@ -384,7 +384,7 @@ function LedgerPanel({ membership, currentUser, onEqualize, pending }: {
   const [tab, setTab] = useState<'global' | 'activity'>('global');
   return <section className="pixel-panel activity-panel ledger-panel">
     <div className="section-heading ledger-heading"><div><span className="section-kicker">REGISTRO</span><h2>Debiti e attività</h2></div><div className="ledger-tabs" role="tablist"><button className={tab === 'global' ? 'active' : ''} onClick={() => setTab('global')} role="tab" aria-selected={tab === 'global'}>GLOBALE</button><button className={tab === 'activity' ? 'active' : ''} onClick={() => setTab('activity')} role="tab" aria-selected={tab === 'activity'}>ATTIVITÀ</button></div></div>
-    {tab === 'global' ? <GlobalLedger membership={membership} currentUser={currentUser} onEqualize={onEqualize} pending={pending} /> : <><p className="ledger-note">Le isole raggruppano solo azioni identiche consecutive.</p>{membership.activity.length === 0 ? <div className="empty-activity"><PixelCoin small /><span>Il registro è vuoto. Il primo coin è tuo!</span></div> : <div className="activity-list">{membership.activity.map((item) => <ActivityRow item={item} key={item.id} />)}</div>}</>}
+    {tab === 'global' ? <GlobalLedger membership={membership} currentUser={currentUser} onEqualize={onEqualize} pending={pending} /> : <><p className="ledger-note">Le isole raggruppano solo azioni identiche consecutive.</p>{membership.activity.length === 0 ? <div className="empty-activity"><PixelCoin small /><span>Il registro è vuoto. Il primo Catelli Coin è tuo!</span></div> : <div className="activity-list">{membership.activity.map((item) => <ActivityRow item={item} key={item.id} />)}</div>}</>}
   </section>;
 }
 
@@ -416,26 +416,26 @@ function GameScreen({ state, membership, onBack, onCoin, onPay, onBankDeposit, o
           <div className="panel-topline"><span>PLAYER 1 · {state.user.username.toUpperCase()}</span><ThemeLabel theme={state.user.theme} /></div>
           <div className="balance-heading"><span>IL TUO TESORO</span><Wallet size={21} /></div>
           <div className="big-balance">{money(player?.balance || 0)}</div>
-          <div className="coin-equation"><PixelCoin small /><span>1 COIN</span><b>=</b><span>0,10 €</span></div>
-          <button className="pixel-button coin-button" onClick={onCoin} disabled={pending}><Plus size={25} /><span>AGGIUNGI UN COIN<small>+ 0,10 € al tuo saldo</small></span><kbd>+</kbd></button>
-          <button className="sound-note" onClick={onToggleMute}>{muted ? <VolumeX size={15} /> : <Volume2 size={15} />}{muted ? 'Audio disattivato' : 'Suono coin attivo · clicca + per sentirlo'}</button>
+          <div className="coin-equation"><PixelCoin small /><span>1 CATELLI COIN</span></div>
+          <button className="pixel-button coin-button" onClick={onCoin} disabled={pending}><Plus size={25} /><span>AGGIUNGI CATELLI COIN</span><kbd>+</kbd></button>
+          <button className="sound-note" onClick={onToggleMute}>{muted ? <VolumeX size={15} /> : <Volume2 size={15} />}{muted ? 'Audio disattivato' : 'Suono Catelli Coin attivo · clicca + per sentirlo'}</button>
           <div className="balance-stats"><div><small>RACCOLTI</small><b>{money(player?.collected || 0)}</b></div><div><small>INVIATI</small><b>{money(player?.sent || 0)}</b></div><div><small>RICEVUTI</small><b>{money(player?.received || 0)}</b></div></div>
         </section>
         <section className="pixel-panel payment-panel">
           <div className="panel-topline"><span><Users size={16} /> PAGA UN GIOCATORE</span><span className="step-badge">STEP 02</span></div>
-          <h2>Invia un coin</h2><p className="panel-description">Premi INVIA <Send size={14} /> accanto al player per inviare 1 coin (0,10 €).</p>
+          <h2>Invia un Catelli Coin</h2><p className="panel-description">Premi INVIA <Send size={14} /> accanto al player per inviare 1 Catelli Coin.</p>
           <div className="payment-player-list">{otherPlayers.length === 0 ? <div className="empty-state compact-empty"><Users size={25} /><h3>Il party è tutto tuo</h3><p>Invita un amico con il codice stanza.</p></div> : otherPlayers.map((item) => <div key={item.id} className="payment-player">
             <span className="avatar">{initials(item.username)}</span>
             <span className="payment-player-info"><b>{item.username}</b><small>{money(item.balance)} disponibili</small></span>
-            <button className="pixel-button payment-send-button" disabled={pending || insufficientFunds} onClick={() => onPay(item.id)} aria-label={insufficientFunds ? 'Saldo insufficiente o coin in arrivo' : `Invia 1 coin a ${item.username}`} title={insufficientFunds ? 'Saldo insufficiente o coin in arrivo' : `Invia 1 coin a ${item.username}`}><Send size={16} /></button>
+            <button className="pixel-button payment-send-button" disabled={pending || insufficientFunds} onClick={() => onPay(item.id)} aria-label={insufficientFunds ? 'Saldo insufficiente o Catelli Coin in arrivo' : `Invia 1 Catelli Coin a ${item.username}`} title={insufficientFunds ? 'Saldo insufficiente o Catelli Coin in arrivo' : `Invia 1 Catelli Coin a ${item.username}`}><Send size={16} /></button>
           </div>)}</div>
-          {insufficientFunds && otherPlayers.length > 0 && <p className="insufficient-note"><CircleAlert size={14} />Saldo insufficiente o coin in arrivo.</p>}
+          {insufficientFunds && otherPlayers.length > 0 && <p className="insufficient-note"><CircleAlert size={14} />Saldo insufficiente o Catelli Coin in arrivo.</p>}
         </section>
       </div>
       <section className="pixel-panel bank-panel">
-        <div className="bank-info"><span className="bank-icon"><Landmark size={25} /></span><div><span className="section-kicker">BANCO CONDIVISO</span><h2>La cassa della stanza</h2><p>Versa o preleva 1 coin dal saldo comune.</p></div></div>
+        <div className="bank-info"><span className="bank-icon"><Landmark size={25} /></span><div><span className="section-kicker">BANCO CONDIVISO</span><h2>La cassa della stanza</h2><p>Versa o preleva 1 Catelli Coin dal saldo comune.</p></div></div>
         <div className="bank-balance"><small>SALDO BANCO</small><b>{money(membership.room.bankBalance)}</b></div>
-        <div className="bank-actions"><button className="pixel-button small-button" disabled={pending} onClick={onBankDeposit}><ArrowRight size={15} />PAGA AL BANCO<small>− 0,10 €</small></button><button className="pixel-button small-button secondary-button" disabled={pending} onClick={onBankWithdraw}><ChevronLeft size={15} />PRENDI DAL BANCO<small>+ 0,10 €</small></button></div>
+        <div className="bank-actions"><button className="pixel-button small-button" disabled={pending} onClick={onBankDeposit}><ArrowRight size={15} />PAGA AL BANCO</button><button className="pixel-button small-button secondary-button" disabled={pending} onClick={onBankWithdraw}><ChevronLeft size={15} />PRENDI DAL BANCO</button></div>
       </section>
       <LedgerPanel key={membership.room.id} membership={membership} currentUser={state.user} onEqualize={onEqualize} pending={pending} />
     </main>
@@ -462,7 +462,7 @@ function StatsScreen({ state, onBack }: { state: GameState; onBack: () => void }
       <div className="award-grid">
         <article className="award-card award-gold"><div className="award-icon"><Crown size={25} /></div><div><span className="section-kicker">RE DEL TESORO</span><h2>{topSpender?.username || '—'}</h2><p>Ha speso di più</p></div><strong>{money(topSpender?.sent || 0)}</strong></article>
         <article className="award-card award-red"><div className="award-icon"><TrendingDown size={25} /></div><div><span className="section-kicker">IL PEGGIOR COLPO</span><h2>{biggestLoss?.username || '—'}</h2><p>Perdita netta maggiore</p></div><strong>{biggestLoss && biggestLoss.net < 0 ? money(Math.abs(biggestLoss.net)) : money(0)}</strong></article>
-        <article className="award-card award-blue"><div className="award-icon"><Coins size={25} /></div><div><span className="section-kicker">IL RACCOLTO TOTALE</span><h2>{money(totalCoins)}</h2><p>Coin entrati in gioco</p></div><Medal size={32} /></article>
+        <article className="award-card award-blue"><div className="award-icon"><Coins size={25} /></div><div><span className="section-kicker">IL RACCOLTO TOTALE</span><h2>{money(totalCoins)}</h2><p>Catelli Coin entrati in gioco</p></div><Medal size={32} /></article>
       </div>
       <section className="pixel-panel stats-table-panel"><div className="section-heading"><div><span className="section-kicker">LE CLASSIFICHE</span><h2>Tutti i player</h2></div><TrendingUp size={20} /></div><div className="table-scroll"><table><thead><tr><th>POS</th><th>Giocatore</th><th>Saldo</th><th>Raccolti</th><th>Inviati</th><th>Ricevuti</th><th>Bilancio netto</th></tr></thead><tbody>{[...players].sort((a, b) => b.sent - a.sent).map((player, index) => <tr key={player.id} className={player.id === state.user.id ? 'current-player' : ''}><td><span className={`position-badge ${index < 3 ? `top-${index + 1}` : ''}`}>{index + 1}</span></td><td><div className="table-player"><span className="avatar avatar-tiny">{initials(player.username)}</span><div><b>{player.username}{player.id === state.user.id && <span className="you-badge">TU</span>}</b><ThemeLabel theme={player.theme} /></div></div></td><td><b>{money(player.balance)}</b></td><td className="positive">+{money(player.collected)}</td><td>{money(player.sent)}</td><td className="positive">+{money(player.received)}</td><td className={player.net < 0 ? 'negative' : 'positive'}>{player.net > 0 ? '+' : ''}{money(player.net)}</td></tr>)}</tbody></table></div></section>
       <div className="stats-footnote"><ShieldCheck size={16} /> I saldi sono condivisi tra tutti i player della stanza. Ogni pagamento aggiorna entrambi i bilanci.</div>

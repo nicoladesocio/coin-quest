@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Catelli Day",
   "short_name": "CatelliDay",
-  "description": "Il gioco retro natalizio per collecting coin e pagare i tuoi amici.",
+  "description": "Il gioco retro natalizio per raccogliere Catelli Coin e pagare i tuoi amici.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",

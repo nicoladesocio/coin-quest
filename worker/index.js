@@ -62,7 +62,7 @@ function roomIdFrom(pathname, action) {
 function readCoinCount(body) {
   const count = body.count === undefined ? 1 : body.count;
   if (!Number.isInteger(count) || count < 1 || count > maxBatchCoins) {
-    throw new ApiError(400, 'Numero di coin non valido');
+    throw new ApiError(400, 'Numero di Catelli Coin non valido');
   }
   return count;
 }
@@ -300,7 +300,7 @@ async function handleApi(env, request, pathname) {
     for (let index = 0; index < count; index += 1) {
       statements.push(statement(env, 'INSERT INTO transactions (room_id, sender_id, receiver_id, amount, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)', [payRoomId, user.id, receiverId, coinValue, 'transfer', createdAt]));
     }
-    await balanceBatch(env, statements, 'Saldo insufficiente: aggiungi prima un coin');
+    await balanceBatch(env, statements, 'Saldo insufficiente: aggiungi prima un Catelli Coin');
     return json({ state: await getState(env, user.id) });
   }
 

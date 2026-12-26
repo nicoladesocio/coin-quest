@@ -5,7 +5,7 @@ export const themeDetails: Record<ThemeId, { name: string; subtitle: string }> =
   'puzzle-bobble': { name: 'Puzzle Bobble', subtitle: 'Mode bubble' },
   tetris: { name: 'Tetris', subtitle: 'Block party' },
   'space-invaders': { name: 'Space Invaders', subtitle: 'Deep space' },
-  'pac-man': { name: 'Pac-Man', subtitle: 'Coin rush' },
+  'pac-man': { name: 'Pac-Man', subtitle: 'Catelli Coin rush' },
 };
 
 export function themeName(theme: ThemeId) {
